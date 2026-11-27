@@ -266,10 +266,20 @@ def models_for(provider_name: str, model: str = "", small_model: str = "") -> tu
     exactly when the value still equals the env string.
     """
     provider = PROVIDERS.get(provider_name)
+    # A custom endpoint is an explicit BYOK configuration and may serve any
+    # vendor's models. Its scope matches get_client: only the active provider,
+    # and never the platform row whose credentials and endpoint are scoped.
+    custom_endpoint = (
+        provider is not None
+        and not provider.scoped_credentials
+        and provider_name == os.getenv("WAKU_PROVIDER")
+        and bool(os.getenv("WAKU_BASE_URL", "").strip())
+    )
     resolved: list[str] = []
     for attr, value in (("model", model), ("small_model", small_model)):
         inherited = os.getenv(f"WAKU_{attr.upper()}", "").strip()
-        if inherited and value == inherited and _belongs_elsewhere(inherited, provider_name):
+        if (inherited and value == inherited and not custom_endpoint
+                and _belongs_elsewhere(inherited, provider_name)):
             value = ""
         resolved.append(value)
     default_model, default_small_model = provider.models_now() if provider else ("", "")

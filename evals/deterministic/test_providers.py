@@ -225,6 +225,28 @@ def test_env_model_names_do_not_leak_into_another_provider(monkeypatch):
     )
 
 
+def test_custom_endpoint_keeps_an_explicit_cross_provider_model(monkeypatch):
+    """A compatible proxy can serve another vendor's model family.
+
+    WAKU_BASE_URL makes the cross-family WAKU_MODEL a deliberate endpoint
+    configuration, not a stale value leaking between built-in providers.
+    """
+    from waku.config import Settings
+    from waku.loop.models import get_client
+
+    monkeypatch.setenv("WAKU_PROVIDER", "openai")
+    monkeypatch.setenv("WAKU_BASE_URL", "https://agi.example.test/v1")
+    monkeypatch.setenv("WAKU_MODEL", "Kimi-K3.1-Pro")
+    monkeypatch.setenv("WAKU_SMALL_MODEL", "Kimi-K3.1-Pro")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+
+    settings = Settings()
+    get_client(settings)
+
+    assert settings.model == "Kimi-K3.1-Pro"
+    assert settings.small_model == "Kimi-K3.1-Pro"
+
+
 def test_an_explicit_model_survives_the_provider_switch(monkeypatch):
     """The rule drops INHERITED env values, not deliberate ones. Without this
     the fix would quietly override the arena's own model picker."""
